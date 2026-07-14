@@ -1,0 +1,76 @@
+alignment = AlignIO.read(msafile, "clustal")
+data1= []
+for record in alignment:
+    for i, residue in enumerate(record.seq):
+        if residue != "-":
+            sequence_id = record.id.split("|")[1]
+            data1.append({"Uniprot ID": sequence_id, "Residue": residue, "position": i+1})
+df1 = pd.DataFrame(data1)
+aa_dict = {
+    "A": "ALA",
+    "R": "ARG",
+    "N": "ASN",
+    "D": "ASP",
+    "C": "CYS",
+    "E": "GLU",
+    "Q": "GLN",
+    "G": "GLY",
+    "H": "HIS",
+    "I": "ILE",
+    "L": "LEU",
+    "K": "LYS",
+    "M": "MET",
+    "F": "PHE",
+    "P": "PRO",
+    "S": "SER",
+    "T": "THR",
+    "W": "TRP",
+    "Y": "TYR",
+    "V": "VAL"
+}
+df1["Residue"] = df1["Residue"].apply(lambda x: aa_dict.get(x))
+#df1 # data frame for Uniprot ID & Residue & column number
+
+
+
+new_df = pd.DataFrame(columns=['weights_collection'])
+positions = df1['position']
+for position in positions:
+    value = dfweights.loc[dfweights['position'] == position].drop('position', axis=1).values[0][0]
+    new_df = pd.concat([new_df, pd.DataFrame({'weights_collection': [value]})], ignore_index=True)
+
+
+
+
+df2 = pd.merge(df1, new_df, left_index=True, right_index=True, suffixes=('_df1', '_dfweights'))
+
+
+
+uniprot_ids = [record.id.split("|")[1] for record in alignment]
+model_dir="./data/Models/"
+parser = PDBParser()
+data = []
+for uniprot_id in uniprot_ids:
+    file_name = f"{model_dir}AF-{uniprot_id}-F1-model_v4.pdb"
+    try:
+        structure = parser.get_structure(f"AF-{uniprot_id}-F1-model_v4", file_name)
+
+        for model in structure:
+            for chain in model:
+                for residue in chain:
+                    b_factor = residue["CA"].get_bfactor()
+                    data.append({"Uniprot ID": uniprot_id, "Residue": residue.get_resname(),
+                                 "Residue ID": residue.get_id()[1], "B Factor": b_factor})
+    except FileNotFoundError:
+        print(f"File {file_name} does not exist. Continuing to the next sequence.")
+        continue
+df3 = pd.DataFrame(data)
+
+
+
+ready_df = pd.concat([df3, df2.iloc[:, [2,3]]], axis=1)
+ready_df
+
+
+
+ready_df.to_csv('ready_ML.csv', index=False)
