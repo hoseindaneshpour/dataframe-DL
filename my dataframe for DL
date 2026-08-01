@@ -1,3 +1,4 @@
+#  the "B Factor" column in this dataset represents AlphaFold pLDDT values
 alignment = AlignIO.read(msafile, "clustal")
 data1= []
 for record in alignment:
